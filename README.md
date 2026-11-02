@@ -20,7 +20,7 @@ Proyek pemantauan kualitas udara dalam ruangan (Indoor Air Quality / IAQ) berbas
 - **Konfigurasi Wi-Fi Dinamis (WiFiManager)**:
   - Tidak perlu hardcode SSID/Password Wi-Fi.
   - Auto-connect ke Wi-Fi yang tersimpan di NVS (Flash).
-  - Masuk ke Captive Portal `IAQ-Device-Setup` otomatis jika Wi-Fi tidak ditemukan.
+  - Masuk ke Captive Portal `IAQ-Device-Setup-2` otomatis jika Wi-Fi tidak ditemukan.
   - **Manual Trigger Portal**:
     1. **Tombol Fisik**: Tahan tombol saat proses booting perangkat.
     2. **Double Power-Cycle (Cabut-Colok)**: Matikan lalu nyalakan perangkat dengan cepat untuk memaksa masuk ke portal konfigurasi.
@@ -41,7 +41,7 @@ Proyek pemantauan kualitas udara dalam ruangan (Indoor Air Quality / IAQ) berbas
 ## 📶 Panduan Konfigurasi Wi-Fi
 
 1. Saat perangkat menyala pertama kali atau berpindah lokasi, perangkat akan memancarkan hotspot:
-   - **SSID**: `IAQ-Device-Setup`
+   - **SSID**: `IAQ-Device-Setup-2`
    - **Password**: `12345678`
 2. Hubungkan smartphone / PC ke hotspot tersebut.
 3. Halaman Captive Portal akan terbuka otomatis (atau buka browser ke `192.168.4.1`).

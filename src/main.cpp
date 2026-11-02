@@ -767,8 +767,8 @@ void connectToWiFi()
   // Jika tombol ditekan saat booting ATAU cabut-colok terdeteksi, buka portal
   if (forceConfigPortal || digitalRead(BUTTON_PIN) == LOW)
   {
-    Serial.println("Mode Portal Konfigurasi AKTIF! Menyalakan AP 'IAQ-Device-Setup'...");
-    if (!wm.startConfigPortal("IAQ-Device-Setup", "12345678"))
+    Serial.println("Mode Portal Konfigurasi AKTIF! Menyalakan AP 'IAQ-Device-Setup-2'...");
+    if (!wm.startConfigPortal("IAQ-Device-Setup-2", "12345678"))
     {
       Serial.println("❌ Portal timeout atau konfigurasi dibatalkan.");
     }
@@ -776,10 +776,10 @@ void connectToWiFi()
   else
   {
     // Mode normal: Coba konek ke Wi-Fi tersimpan (max 15 detik).
-    // Jika Wi-Fi tidak ditemukan / ganti tempat, otomatis nyalakan AP "IAQ-Device-Setup"
+    // Jika Wi-Fi tidak ditemukan / ganti tempat, otomatis nyalakan AP "IAQ-Device-Setup-2"
     Serial.println("Menghubungkan ke Wi-Fi tersimpan (max 15 detik)...");
-    Serial.println("Jika Wi-Fi tidak terdeteksi, AP 'IAQ-Device-Setup' akan otomatis menyala.");
-    if (!wm.autoConnect("IAQ-Device-Setup", "12345678"))
+    Serial.println("Jika Wi-Fi tidak terdeteksi, AP 'IAQ-Device-Setup-2' akan otomatis menyala.");
+    if (!wm.autoConnect("IAQ-Device-Setup-2", "12345678"))
     {
       Serial.println("\n❌ Wi-Fi gagal terhubung atau timeout portal tercapai.");
     }
