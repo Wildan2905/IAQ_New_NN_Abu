@@ -5,6 +5,8 @@
 #include "SHT85.h"
 #include <HardwareSerial.h>
 #include <WiFi.h>
+#include <WiFiManager.h>
+#include <Preferences.h>
 #include <Adafruit_MQTT.h>
 #include <Adafruit_MQTT_Client.h>
 #include <FastLED.h>
@@ -108,11 +110,7 @@ HardwareSerial espComm(1);
 String incomingData = "";
 struct sps30_measurement m;
 
-//--- WiFi & MQTT ---
-const char *ssid = "LA403-2";
-const char *password = "cornel71";
-// const char *ssid = "Leni";
-// const char *password = "leni5829";
+//--- Adafruit IO MQTT ---
 #define AIO_SERVER "io.adafruit.com"
 #define AIO_SERVERPORT 1883
 #define AIO_USERNAME "intelligent_sensor"
@@ -533,7 +531,7 @@ void TaskComm(void *pvParameters)
       vTaskDelay(pdMS_TO_TICKS(1000));
       WiFi.mode(WIFI_STA);
       WiFi.setTxPower(WIFI_POWER_8_5dBm);
-      WiFi.begin(ssid, password);
+      WiFi.begin();
       vTaskDelay(pdMS_TO_TICKS(5000));
       continue;
     }
@@ -714,35 +712,90 @@ void TaskLED(void *pvParameters)
   }
 }
 
+// --- Power-Cycle Detection (Cabut-Colok) ---
+Preferences powerPrefs;
+bool forceConfigPortal = false;
+
+void checkDoublePowerCycle()
+{
+  powerPrefs.begin("power_cycle", false);
+  int cycleFlag = powerPrefs.getInt("cycle_flag", 0);
+
+  if (cycleFlag == 1)
+  {
+    Serial.println("\n⚡ [CABUT-COLOK TERDETEKSI] Perangkat dimatikan-dinyalakan cepat!");
+    Serial.println("Memaksa masuk ke Portal Konfigurasi Wi-Fi...");
+    forceConfigPortal = true;
+    powerPrefs.putInt("cycle_flag", 0);
+    powerPrefs.end();
+
+    // Notifikasi Buzzer: 3 bip tanda cabut-colok terdeteksi
+    for (int i = 0; i < 3; i++)
+    {
+      digitalWrite(BUZZER_PIN, HIGH);
+      delay(120);
+      digitalWrite(BUZZER_PIN, LOW);
+      delay(80);
+    }
+  }
+  else
+  {
+    // Tandai flag = 1. Jika dalam fase boot ini user mencabut power, maka flag akan bernilai 1 saat boot berikutnya.
+    powerPrefs.putInt("cycle_flag", 1);
+    powerPrefs.end();
+  }
+}
+
+void clearPowerCycleFlag()
+{
+  powerPrefs.begin("power_cycle", false);
+  powerPrefs.putInt("cycle_flag", 0);
+  powerPrefs.end();
+  Serial.println("Boot stabil. Flag cabut-colok direset.");
+}
+
 void connectToWiFi()
 {
-  Serial.print("Connecting to WiFi: ");
-  Serial.println(ssid);
+  Serial.println("\n--- Konfigurasi Wi-Fi (WiFiManager) ---");
+  WiFiManager wm;
 
-  WiFi.disconnect(true);
-  delay(1000);
+  // Batas waktu mencoba koneksi ke Wi-Fi lama (15 detik)
+  wm.setConnectTimeout(15);
+  // Batas waktu portal aktif jika tidak ada yang mengonfigurasi (3 menit)
+  wm.setConfigPortalTimeout(180);
 
-  WiFi.mode(WIFI_STA);
-
-  WiFi.setTxPower(WIFI_POWER_8_5dBm);
-
-  WiFi.begin(ssid, password);
-
-  int attempts = 0;
-  while (WiFi.status() != WL_CONNECTED && attempts < 20)
+  // Jika tombol ditekan saat booting ATAU cabut-colok terdeteksi, buka portal
+  if (forceConfigPortal || digitalRead(BUTTON_PIN) == LOW)
   {
-    delay(500);
-    Serial.print(".");
-    attempts++;
+    Serial.println("Mode Portal Konfigurasi AKTIF! Menyalakan AP 'IAQ-Device-Setup'...");
+    if (!wm.startConfigPortal("IAQ-Device-Setup", "12345678"))
+    {
+      Serial.println("❌ Portal timeout atau konfigurasi dibatalkan.");
+    }
   }
+  else
+  {
+    // Mode normal: Coba konek ke Wi-Fi tersimpan (max 15 detik).
+    // Jika Wi-Fi tidak ditemukan / ganti tempat, otomatis nyalakan AP "IAQ-Device-Setup"
+    Serial.println("Menghubungkan ke Wi-Fi tersimpan (max 15 detik)...");
+    Serial.println("Jika Wi-Fi tidak terdeteksi, AP 'IAQ-Device-Setup' akan otomatis menyala.");
+    if (!wm.autoConnect("IAQ-Device-Setup", "12345678"))
+    {
+      Serial.println("\n❌ Wi-Fi gagal terhubung atau timeout portal tercapai.");
+    }
+  }
+
+  // Setelah proses koneksi selesai, reset flag cabut-colok agar boot berikutnya normal
+  clearPowerCycleFlag();
 
   if (WiFi.status() == WL_CONNECTED)
   {
     Serial.println("\n✅ WiFi Connected!");
+    Serial.print("SSID Terhubung: ");
+    Serial.println(WiFi.SSID());
     Serial.print("IP Address: ");
     Serial.println(WiFi.localIP());
 
-    // Bunyikan buzzer sukses
     digitalWrite(BUZZER_PIN, HIGH);
     delay(100);
     digitalWrite(BUZZER_PIN, LOW);
@@ -754,7 +807,7 @@ void connectToWiFi()
   }
   else
   {
-    Serial.println("\n❌ WiFi Failed to connect. TaskComm will retry.");
+    Serial.println("\n❌ Wi-Fi belum terhubung. TaskComm akan mencoba menghubungkan kembali.");
   }
 }
 
@@ -796,6 +849,11 @@ void runningled(int run)
 void setup()
 {
   Serial.begin(115200);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+
+  // Deteksi jika pengguna melakukan cabut-colok cepat (Power Cycle)
+  checkDoublePowerCycle();
   Wire.begin(10, 9);
   Wire.setClock(100000);
 
@@ -812,8 +870,6 @@ void setup()
   sps30_start_measurement();
 
   espComm.begin(9600, SERIAL_8N1, 5, -1);
-  pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(BUTTON_PIN, INPUT);
 
   // FastLED Init
   FastLED.addLeds<NEOPIXEL, LED_DEBUG_PIN>(debugLed, NUM_DEBUG_LEDS);
