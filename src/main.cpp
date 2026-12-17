@@ -25,7 +25,7 @@
 #include "iaq_nn_model_data.h"
 #include "model.h"
 
-// TFLite globals for Classification
+// TFLite globals for ClassificationS
 tflite::ErrorReporter *error_reporter_class = nullptr;
 const tflite::Model *classification_model = nullptr;
 tflite::MicroInterpreter *classification_interpreter = nullptr;
@@ -860,6 +860,7 @@ void setup()
   // Hardware Init
   sht.begin();
   co2Sensor.begin(Wire, SCD30_I2C_ADDR_61);
+  connectToWiFi();
   // SPS30 Init
   sensirion_i2c_init();
   while (sps30_probe() != 0)
@@ -877,7 +878,6 @@ void setup()
   FastLED.setBrightness(128);
 
   runningled(2);
-  connectToWiFi();
   setupNN();
   setupForecasting();
 
